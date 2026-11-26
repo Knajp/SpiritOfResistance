@@ -184,7 +184,7 @@ void Renderer::pickPhysicalDevice()
   else {spdlog::error("No suitable GPU found on client!"); throw std::runtime_error("err");}
 }
 
-RenderUtil::QueueFamilyIndices Renderer::findFamilyIndices(VkPhysicalDevice device) {
+RenderUtil::QueueFamilyIndices Renderer::findFamilyIndices(VkPhysicalDevice device) const{
   RenderUtil::QueueFamilyIndices indices;
 
   uint32_t queueFamilyCount = 0;

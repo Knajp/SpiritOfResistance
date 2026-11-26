@@ -26,6 +26,17 @@ struct QueueFamilyIndices
   }
 };
 
+struct RendererContext 
+{
+  VkDevice device;
+  QueueFamilyIndices familyIndices;
+  VkQueue graphicsQueue;
+  VkQueue transferQueue;
+  VkQueue computeQueue;
+  VkQueue presentQueue;
+  VmaAllocator allocator;
+};
+
 struct SwapchainSupportDetails
 {
   std::vector<VkSurfaceFormat2KHR> surfaceFormats;
@@ -56,6 +67,22 @@ public:
     createSyncResources();
     createCommandBuffer();
   }
+
+  RenderUtil::RendererContext getRendererContext() const
+  {
+    RenderUtil::QueueFamilyIndices familyIndices = findFamilyIndices(mPhysicalDevice);
+    RenderUtil::RendererContext context{
+      .device = mDevice,
+      .familyIndices = familyIndices,
+      .graphicsQueue = mGraphicsQueue,
+      .transferQueue = mTransferQueue,
+      .computeQueue = mComputeQueue,
+      .presentQueue = mPresentQueue,
+      .allocator = mVmaAllocator
+    };
+
+    return context;
+  }
 private:
   constexpr static uint32_t MAXFRAMESINFLIGHT = 3;
 
@@ -69,7 +96,7 @@ private:
   void createSyncResources();
   void createCommandBuffer();
 
-  RenderUtil::QueueFamilyIndices findFamilyIndices(VkPhysicalDevice device);
+  RenderUtil::QueueFamilyIndices findFamilyIndices(VkPhysicalDevice device) const;
   RenderUtil::SwapchainSupportDetails querySwapchainSupport(VkPhysicalDevice device) const;
 
   VkPipeline createGraphicsPipeline(VkPipelineLayout& layout, VkShaderModule vertexShaderModule, VkShaderModule fragmentShaderModule);

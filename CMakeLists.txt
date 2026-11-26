@@ -15,6 +15,7 @@ find_package(glfw3 REQUIRED)
 find_package(glslang REQUIRED)
 
 add_executable(sor
+  vendor/include/tinygltf/tinygltf.cpp
   src/main.cpp 
   src/Window.cpp
   src/Game.cpp
