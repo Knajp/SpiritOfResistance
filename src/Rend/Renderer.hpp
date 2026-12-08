@@ -85,7 +85,7 @@ public:
   }
 private:
   constexpr static uint32_t MAXFRAMESINFLIGHT = 3;
-
+  
   void createVulkanInstance();
   void initializeVMA();
   void createDebugMessenger();
