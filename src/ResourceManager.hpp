@@ -59,7 +59,7 @@ public:
   }
 
   void init(const RenderUtil::RendererContext& context)
-  {
+   {
     mRendererContext = context;
   }
 private:

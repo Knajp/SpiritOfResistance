@@ -105,6 +105,10 @@ void Renderer::createVulkanInstance()
   spdlog::info("Volk loaded instance");
 }
 
+void Renderer::createDescriptorSets()
+{
+
+}
 void Renderer::initializeVMA()
 {
   VmaVulkanFunctions vmaFuncInfo{};

@@ -1,5 +1,4 @@
 file(REMOVE_RECURSE
-  "CMakeFiles/sor.dir/link.d"
   "CMakeFiles/sor.dir/src/Game.cpp.o"
   "CMakeFiles/sor.dir/src/Game.cpp.o.d"
   "CMakeFiles/sor.dir/src/Logger.cpp.o"
@@ -12,6 +11,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/sor.dir/src/main.cpp.o.d"
   "CMakeFiles/sor.dir/src/vma.cpp.o"
   "CMakeFiles/sor.dir/src/vma.cpp.o.d"
+  "CMakeFiles/sor.dir/vendor/include/tinygltf/tinygltf.cpp.o"
+  "CMakeFiles/sor.dir/vendor/include/tinygltf/tinygltf.cpp.o.d"
   "sor"
   "sor.pdb"
 )

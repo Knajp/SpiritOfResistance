@@ -5,7 +5,7 @@
 #include "Rend/Renderer.hpp"
 #include <glm/vector_relational.hpp>
 #include <unordered_map>
-#include <vulkan/vulkan_core.h>
+#include <vulkan/vulkan.h>
 #include <tinygltf/stb_image.h>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -118,7 +118,7 @@ void ResourceManager::updateTextureDescriptors()
   }
   VkWriteDescriptorSet setWrite{
     .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-    .dstSet = mGlobalDescriptorSet,
+    .dstSet = mRendererContext.globalDescriptorSet,
     .dstBinding = 0,
     .dstArrayElement = 0,
     .descriptorCount = static_cast<uint32_t>(imageInfos.size()),

@@ -35,6 +35,7 @@ struct RendererContext
   VkQueue computeQueue;
   VkQueue presentQueue;
   VmaAllocator allocator;
+  VkDescriptorSet globalDescriptorSet; 
 };
 
 struct SwapchainSupportDetails
@@ -95,6 +96,7 @@ private:
   void createSwapchain(GLFWwindow* window);
   void createSyncResources();
   void createCommandBuffer();
+  void createDescriptorSets();
 
   RenderUtil::QueueFamilyIndices findFamilyIndices(VkPhysicalDevice device) const;
   RenderUtil::SwapchainSupportDetails querySwapchainSupport(VkPhysicalDevice device) const;
@@ -129,6 +131,8 @@ private:
 
   VkCommandPool mCommandPool;
   std::vector<VkCommandBuffer> mCommandBuffers;
+
+  VkDescriptorSet mGlobalDescriptorSet;
 };
 
 }
