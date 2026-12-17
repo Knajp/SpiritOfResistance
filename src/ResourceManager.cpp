@@ -1,4 +1,5 @@
 #include "ResourceManager.hpp"
+#include <stdexcept>
 #include <tinygltf/tiny_gltf_v3.h>
 #include <filesystem>
 #include "Logger.hpp"
@@ -8,6 +9,7 @@
 #include <vulkan/vulkan.h>
 #include <tinygltf/stb_image.h>
 #include <glm/gtc/type_ptr.hpp>
+#include <vulkan/vulkan_core.h>
 
 namespace game
 {
@@ -101,6 +103,19 @@ ResourceManager::ResourceManager()
   vmaDestroyBuffer(mRendererContext.allocator, vertexBufferStage.buffer, vertexBufferStage.allocation);
   vmaDestroyBuffer(mRendererContext.allocator, indexBufferStage.buffer, indexBufferStage.allocation);
 
+  updateTextureDescriptors();
+
+  const size_t matDataBytes = mMaterials.size() * sizeof(Resources::Material);
+  Resources::GPUbuffer matBuffer = createBuffer(VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, matDataBytes, true, VMA_MEMORY_USAGE_AUTO);
+
+  if(!matBuffer.buffer)
+  {
+    spdlog::error("Failed to create material buffer!");
+    throw std::runtime_error("err");
+  }
+
+  addBuffer(matBuffer);
+  mapCopyBufferData(matBuffer, 0, mMaterials.data(), matDataBytes);
   
 }
 

@@ -112,7 +112,6 @@ private:
   uint32_t mLastRootNodeId = 0;
   
   void updateTextureDescriptors();
-  VkDescriptorSet mGlobalDescriptorSet;
 };
 }
 #endif 

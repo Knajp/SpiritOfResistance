@@ -69,6 +69,12 @@ public:
   }
 };
 
+struct FrameConstants
+{
+  uint64_t vertexBufferAddress = 0;
+  uint64_t materialBufferAddress = 0;
+  uint64_t renderItemsAddress = 0;
+};
 class NodeWorld
 {
   std::vector<Node> mNodes;

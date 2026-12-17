@@ -44,6 +44,14 @@ struct SwapchainSupportDetails
   std::vector<VkPresentModeKHR> presentModes;
   VkSurfaceCapabilities2KHR capabilities;
 };
+
+struct FrameResources
+{
+  VkSemaphore imageAcquiredSemaphore;
+  VkCommandPool commandPool;
+  VkCommandBuffer commandBuffer;
+};
+
 }
 namespace game
 {
@@ -84,6 +92,8 @@ public:
 
     return context;
   }
+
+  void renderScene(GLFWwindow* window);
 private:
   constexpr static uint32_t MAXFRAMESINFLIGHT = 3;
   
@@ -103,6 +113,8 @@ private:
 
   VkPipeline createGraphicsPipeline(VkPipelineLayout& layout, VkShaderModule vertexShaderModule, VkShaderModule fragmentShaderModule);
 
+  void destroySwapchain();
+
   VkInstance mInstance = VK_NULL_HANDLE;
   VmaAllocator mVmaAllocator;
   VkPhysicalDevice mPhysicalDevice = VK_NULL_HANDLE;
@@ -111,13 +123,20 @@ private:
 
   VkSurfaceKHR mWindowSurface;
   
+  bool mRequireSwapchainRecreate = false;
   VkSwapchainKHR mSwapchain;
+  std::vector<VkImage> mSwapchainImages;
+  std::vector<VkImageView> mSwapchainImageViews;
+  std::vector<VkSemaphore> mRenderFinishedSemaphores;
+
   VkPresentModeKHR mPresentMode;
   VkSurfaceFormat2KHR mSwapchainFormat;
   VkExtent2D mSwapchainExtent;
   VkPresentModeKHR mSwapchainPresentMode;
   VkPipeline mGraphicsPipeline;
   VkPipelineLayout mGraphicsPipelineLayout;
+  VkShaderModule mVertexShaderModule;
+  VkShaderModule mFragmentShaderModule;
 
   VkQueue mGraphicsQueue = VK_NULL_HANDLE;
   VkQueue mTransferQueue = VK_NULL_HANDLE;
@@ -125,14 +144,18 @@ private:
   VkQueue mPresentQueue = VK_NULL_HANDLE;
   
   VkFormat mDepthFormat{VK_FORMAT_D32_SFLOAT};
-  std::vector<VkSemaphore> mImageReadySemaphores;
-  std::vector<VkSemaphore> mRenderFinishedSemaphores;
-  std::vector<VkFence> mInFlightFences;
-
-  VkCommandPool mCommandPool;
-  std::vector<VkCommandBuffer> mCommandBuffers;
+  VkImage mDepthImage;
+  VmaAllocation mDepthImageAllocation;
+  VkImageView mDepthImageView;
+  VkSemaphore mTimelineSemaphore;
 
   VkDescriptorSet mGlobalDescriptorSet;
+  VkDescriptorPool mGlobalDescriptorPool;
+  VkDescriptorSetLayout mGlobalSetLayout;
+
+  std::vector<RenderUtil::FrameResources> mFrameResources;
+  uint32_t mFrameIndex = 0;
+  uint64_t mNextSignalValue = MAXFRAMESINFLIGHT + 1;
 };
 
 }

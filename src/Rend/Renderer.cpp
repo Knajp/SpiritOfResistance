@@ -1,4 +1,7 @@
 #include "Renderer.hpp"
+#include <GLFW/glfw3.h>
+#include <cstdint>
+#include <stdexcept>
 #include <vector>
 #include <iostream>
 #include <map>
@@ -107,6 +110,72 @@ void Renderer::createVulkanInstance()
 
 void Renderer::createDescriptorSets()
 {
+  std::array<VkDescriptorPoolSize, 1> poolSizes
+  {
+      VkDescriptorPoolSize{
+          .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+          .descriptorCount = 1024
+        }
+  };
+
+  VkDescriptorPoolCreateInfo poolInfo{
+    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+    .flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT,
+    .maxSets = 1,
+    .poolSizeCount = static_cast<uint32_t>(poolSizes.size()),
+    .pPoolSizes = poolSizes.data()
+  };
+  if(vkCreateDescriptorPool(mDevice, &poolInfo, nullptr, &mGlobalDescriptorPool) != VK_SUCCESS)
+  {
+    spdlog::error("Failed to create descriptor pool!");
+    throw std::runtime_error("err");
+  }
+
+  std::array<VkDescriptorSetLayoutBinding, 1> bindings 
+  {
+    VkDescriptorSetLayoutBinding{
+        .binding = 0,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .descriptorCount = 1024,
+        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT 
+      }
+  };
+  
+  std::array<VkDescriptorBindingFlags, 1> bindingFlags;
+  bindingFlags[0] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT;
+
+  VkDescriptorSetLayoutBindingFlagsCreateInfo flagsCreateInfo{
+    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
+    .bindingCount = static_cast<uint32_t>(bindings.size()),
+    .pBindingFlags = bindingFlags.data()
+  };
+
+  VkDescriptorSetLayoutCreateInfo layoutCreateInfo{
+    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+    .pNext = &flagsCreateInfo,
+    .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT,
+    .bindingCount = static_cast<uint32_t>(bindings.size()),
+    .pBindings = bindings.data()
+  };
+
+  if(vkCreateDescriptorSetLayout(mDevice, &layoutCreateInfo, nullptr, &mGlobalSetLayout) != VK_SUCCESS)
+  {
+    spdlog::error("Failed to create descriptor set layout!");
+    throw std::runtime_error("err");
+  }
+
+  VkDescriptorSetAllocateInfo allocInfo{
+    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+    .descriptorPool = mGlobalDescriptorPool,
+    .descriptorSetCount = 1,
+    .pSetLayouts = &mGlobalSetLayout
+  };
+  if(vkAllocateDescriptorSets(mDevice, &allocInfo, &mGlobalDescriptorSet) != VK_SUCCESS)
+  VkDescriptorSet mGlobalDescriptorSet;
+  {
+    spdlog::error("Failed to allcoate global descriptor set!");
+    throw std::runtime_error("err");
+  }
 
 }
 void Renderer::initializeVMA()
@@ -393,64 +462,221 @@ void Renderer::createSwapchain(GLFWwindow* window)
     throw std::runtime_error("crit-err");
   }
 
+  uint32_t gImageCount;
+  vkGetSwapchainImagesKHR(mDevice, mSwapchain, &gImageCount, nullptr);
+  mSwapchainImages.resize(gImageCount);
+  vkGetSwapchainImagesKHR(mDevice, mSwapchain, &gImageCount, mSwapchainImages.data());
+
+  mSwapchainImageViews.resize(gImageCount);
+  for(size_t i = 0; i < gImageCount; i++)
+  {
+    VkImageViewCreateInfo viewInfo{
+      .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+      .image = mSwapchainImages[i],
+      .viewType = VK_IMAGE_VIEW_TYPE_2D,
+      .format = mSwapchainFormat.surfaceFormat.format,
+      .subresourceRange{
+        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        .baseMipLevel = 0,
+        .levelCount = 1,
+        .baseArrayLayer = 0,
+        .layerCount = 1 
+      }
+    };
+
+    if(vkCreateImageView(mDevice, &viewInfo, nullptr, &mSwapchainImageViews[i]) != VK_SUCCESS)
+    {
+      spdlog::error("Failed to create swapchain image view!");
+      throw std::runtime_error("err");
+    }
+  }
+
+  mRenderFinishedSemaphores.resize(gImageCount);
+  for(auto& semaphore : mRenderFinishedSemaphores)
+  {
+    VkSemaphoreCreateInfo semInfo{
+      .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO 
+    };
+    if(vkCreateSemaphore(mDevice, &semInfo, nullptr, &semaphore) != VK_SUCCESS)
+    {
+      spdlog::error("Failed to create binary semaphore!");
+      throw std::runtime_error("err");
+    }
+  }
   spdlog::info("Created swap chain.");
+
+  VkImageCreateInfo depthCreateInfo{
+    .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+    .imageType = VK_IMAGE_TYPE_2D,
+    .format = mDepthFormat,
+    .extent = {
+      .width = mSwapchainExtent.width,
+      .height = mSwapchainExtent.height,
+      .depth = 1 
+    },
+    .mipLevels = 1,
+    .arrayLayers = 1,
+    .samples = VK_SAMPLE_COUNT_1_BIT,
+    .tiling = VK_IMAGE_TILING_OPTIMAL,
+    .usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+    .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED
+  };
+  VmaAllocationCreateInfo allocInfo{
+    .flags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT,
+    .usage = VMA_MEMORY_USAGE_AUTO 
+  };
+  if(vmaCreateImage(mVmaAllocator, &depthCreateInfo, &allocInfo, &mDepthImage, &mDepthImageAllocation, nullptr) != VK_SUCCESS)
+  {
+    spdlog::error("Failed to create depth image!");
+    throw std::runtime_error("err");
+  }
+  VkImageViewCreateInfo depthViewInfo{
+    .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+    .image = mDepthImage,
+    .viewType = VK_IMAGE_VIEW_TYPE_2D,
+    .format = mDepthFormat,
+    .subresourceRange = {
+      .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT,
+      .levelCount = 1,
+      .layerCount = 1 
+    }
+  };
+  if(vkCreateImageView(mDevice, &depthViewInfo, nullptr, &mDepthImageView) != VK_SUCCESS)
+  {
+    spdlog::error("Failed to create a depth image!");
+    throw std::runtime_error("err");
+  }
 }
 
 void Renderer::createSyncResources()
 {
-  mImageReadySemaphores.resize(MAXFRAMESINFLIGHT);
-  mRenderFinishedSemaphores.resize(MAXFRAMESINFLIGHT);
-  mInFlightFences.resize(MAXFRAMESINFLIGHT);
-
-  VkSemaphoreCreateInfo semaphoreInfo{
-    .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO
+  VkSemaphoreTypeCreateInfo typeInfo{
+    .sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
+    .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE_KHR,
+    .initialValue = MAXFRAMESINFLIGHT
   };
-  VkFenceCreateInfo fenceInfo{
-    .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
-    .flags = VK_FENCE_CREATE_SIGNALED_BIT 
+  VkSemaphoreCreateInfo createInfo{
+    .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+    .pNext = &typeInfo
   };
-
-  for(int i = 0; i < MAXFRAMESINFLIGHT; i++)
+  if(vkCreateSemaphore(mDevice, &createInfo, nullptr, &mTimelineSemaphore) != VK_SUCCESS)
   {
-    if(vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr, &mImageReadySemaphores[i]) != VK_SUCCESS ||
-       vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr, &mRenderFinishedSemaphores[i]) != VK_SUCCESS ||
-       vkCreateFence(mDevice, &fenceInfo, nullptr, &mInFlightFences[i]) != VK_SUCCESS)
+    spdlog::error("Failed to create timeline semaphore");
+    throw std::runtime_error("err");
+  }
+
+  for(auto& res : mFrameResources)
+  {
+    VkSemaphoreCreateInfo semaphoreInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    if(vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr, &res.imageAcquiredSemaphore) != VK_SUCCESS)
     {
-      spdlog::error("Failed to create sync resource!");
+      spdlog::error("Failed to create binary semaphore");
       throw std::runtime_error("err");
     }
   }
+
 }
 
 void Renderer::createCommandBuffer()
 {
   RenderUtil::QueueFamilyIndices qfi = findFamilyIndices(mPhysicalDevice);
 
-  VkCommandPoolCreateInfo poolInfo{
-    .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-    .queueFamilyIndex = qfi.graphicsFamily.value()
-  };
-
-  if(vkCreateCommandPool(mDevice, &poolInfo, nullptr, &mCommandPool) != VK_SUCCESS)
+  for(auto& res : mFrameResources)
   {
-    spdlog::error("Failed to create command pool!");
-    throw std::runtime_error("err");
+    VkCommandPoolCreateInfo poolInfo{
+      .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+      .queueFamilyIndex = qfi.graphicsFamily.value()
+    };
+    if(vkCreateCommandPool(mDevice, &poolInfo, nullptr, &res.commandPool) != VK_SUCCESS)
+    {
+      spdlog::error("Failed to create command pool!");
+      throw std::runtime_error("err");
+    }
+   
+    VkCommandBufferAllocateInfo allocInfo{
+      .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+      .commandPool = res.commandPool,
+      .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+      .commandBufferCount = 1 
+    };
+    if(vkAllocateCommandBuffers(mDevice, &allocInfo, &res.commandBuffer) != VK_SUCCESS)
+    {
+      spdlog::error("Failed to allocate command buffer!");
+      throw std::runtime_error("err");
+    }
+  }
+}
+
+void Renderer::renderScene(GLFWwindow* window)
+{
+  if(mRequireSwapchainRecreate)
+  {
+    vkDeviceWaitIdle(mDevice);
+    destroySwapchain();
+    createSwapchain(window);
+    mRequireSwapchainRecreate = false;
   }
 
-  VkCommandBufferAllocateInfo allocInfo{
-    .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-    .commandPool = mCommandPool,
-    .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-    .commandBufferCount = MAXFRAMESINFLIGHT,
+  uint32_t frameResIndex = mFrameIndex++ % MAXFRAMESINFLIGHT;
+  uint64_t signalValue = mNextSignalValue++;
+  uint64_t waitValue = signalValue - MAXFRAMESINFLIGHT;
+
+  VkSemaphoreWaitInfo waitInfo{
+    .sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO,
+    .semaphoreCount = 1,
+    .pSemaphores = &mTimelineSemaphore,
+    .pValues = &waitValue 
   };
+  vkWaitSemaphores(mDevice, &waitInfo, UINT64_MAX);
 
-  mCommandBuffers.resize(MAXFRAMESINFLIGHT);
-  if(vkAllocateCommandBuffers(mDevice, &allocInfo, mCommandBuffers.data()) != VK_SUCCESS)
+  RenderUtil::FrameResources& res = mFrameResources[frameResIndex];
+  vkResetCommandPool(mDevice, res.commandPool, 0);
+
+  VkSemaphore imageAcquireSemaphore = res.imageAcquiredSemaphore;
+
+  uint32_t imageIndex;
+  VkResult result = vkAcquireNextImageKHR(mDevice, mSwapchain, UINT64_MAX, imageAcquireSemaphore, VK_NULL_HANDLE, &imageIndex);
+
+  if(result == VK_ERROR_OUT_OF_DATE_KHR)
   {
-    spdlog::critical("Failed to allocate command buffers!");
-    throw std::runtime_error("crit-err");
+    mRequireSwapchainRecreate = true;
+    return;
   }
+  else if(result == VK_SUBOPTIMAL_KHR) // NOLINT 
+    mRequireSwapchainRecreate = true;
 
-  spdlog::info("Created command buffers!");
+  VkCommandBufferBeginInfo beginInfo{
+    .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+    .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT 
+  };
+  vkBeginCommandBuffer(res.commandBuffer, &beginInfo);
+  
+  std::vector<VkImageMemoryBarrier2> barriers
+  {
+      {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+        .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .srcAccessMask = 0,
+        .dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+        .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .image = mSwapchainImages[imageIndex],
+        .subresourceRange = {
+          .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+          .baseMipLevel = 0,
+          .levelCount = 1,
+          .baseArrayLayer = 0,
+          .layerCount = 1 
+        }
+      },
+      {
+
+      }
+  };
+}
+void Renderer::destroySwapchain()
+{
+  // TODO   
 }
 }

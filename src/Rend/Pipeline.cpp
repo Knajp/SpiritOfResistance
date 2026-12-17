@@ -1,16 +1,26 @@
 #include "Renderer.hpp"
 #include "../Logger.hpp"
 #include <vulkan/vulkan_core.h>
-
+#include "../structs.hpp"
 namespace game
 {
 VkPipeline Renderer::createGraphicsPipeline(VkPipelineLayout& layout, VkShaderModule vertexShaderModule, VkShaderModule fragmentShaderModule)
 {
+  VkPushConstantRange pcRange{
+    .stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+    .offset = 0,
+    .size = sizeof(FrameConstants)
+  };
+
+  std::array<VkDescriptorSetLayout, 1> dsLayouts{mGlobalSetLayout};
+
   VkPipelineLayoutCreateInfo layoutInfo
   {
     .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-    .setLayoutCount = 0,
-    .pushConstantRangeCount = 0
+    .setLayoutCount = static_cast<uint32_t>(dsLayouts.size()),
+    .pSetLayouts = dsLayouts.data(),
+    .pushConstantRangeCount = 1,
+    .pPushConstantRanges = &pcRange
   };
 
   if(vkCreatePipelineLayout(mDevice, &layoutInfo, nullptr, &layout) != VK_SUCCESS)
