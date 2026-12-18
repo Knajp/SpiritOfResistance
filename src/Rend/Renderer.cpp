@@ -671,9 +671,78 @@ void Renderer::renderScene(GLFWwindow* window)
         }
       },
       {
-
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+        .srcStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
+        .srcAccessMask = 0,
+        .dstStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+        .dstAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+        .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+        .image = mDepthImage,
+        .subresourceRange = {
+          .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT,
+          .baseMipLevel = 0,
+          .levelCount = 1,
+          .baseArrayLayer = 0,
+          .layerCount = 1 
+        }
       }
   };
+  VkDependencyInfo depInfo{
+    .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+    .imageMemoryBarrierCount = static_cast<uint32_t>(barriers.size()),
+    .pImageMemoryBarriers = barriers.data()
+  };
+  vkCmdPipelineBarrier2(res.commandBuffer, &depInfo);
+
+  VkRenderingAttachmentInfo colorAttInfo{
+    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+    .imageView = mSwapchainImageViews[imageIndex],
+    .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+    .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+    .clearValue = {.color{0.001f, 0.001f, 0.001f, 1}}
+  };
+  VkRenderingAttachmentInfo depthAttInfo{
+    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+    .imageView = mDepthImageView,
+    .imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+    .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+    .storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+    .clearValue = {.depthStencil{1.0f, 0}}
+  };
+  VkRenderingInfo renderInfo{
+    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+    .renderArea{
+      .offset{.x = 0, .y = 0},
+      .extent{.width = mSwapchainExtent.width, .height = mSwapchainExtent.height}
+    },
+    .layerCount = 1,
+    .colorAttachmentCount = 1,
+    .pColorAttachments = &colorAttInfo,
+    .pDepthAttachment =&depthAttInfo 
+  };
+
+  vkCmdBeginRendering(res.commandBuffer, &renderInfo);
+  {
+    VkViewport viewport{
+      .x = 0,
+      .y = 0,
+      .width = static_cast<float>(mSwapchainExtent.width),
+      .height = static_cast<float>(mSwapchainExtent.height)
+    };
+    vkCmdSetViewport(res.commandBuffer, 0, 1, &viewport);
+
+    VkRect2D scissor{
+      .offset = {0,0},
+      .extent = mSwapchainExtent,
+    };
+    vkCmdSetScissor(res.commandBuffer, 0, 1, &scissor);
+
+    vkCmdBindPipeline(res.commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, mGraphicsPipeline);
+    vkCmdDraw(res.commandBuffer, 3, 1, 0, 0);
+
+  }
 }
 void Renderer::destroySwapchain()
 {
